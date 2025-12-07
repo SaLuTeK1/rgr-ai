@@ -1,0 +1,1 @@
+pip install tensorflow scikit-learn matplotlib seaborn numpy
