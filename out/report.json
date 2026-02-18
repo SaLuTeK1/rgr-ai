@@ -1,0 +1,78 @@
+{
+  "rows_total": 300,
+  "features_total": 14,
+  "target_positive_rate": 0.29,
+  "accuracy": 0.55,
+  "confusion_matrix": [
+    [
+      23,
+      20
+    ],
+    [
+      7,
+      10
+    ]
+  ],
+  "classification_report": {
+    "0": {
+      "precision": 0.7666666666666667,
+      "recall": 0.5348837209302325,
+      "f1-score": 0.6301369863013698,
+      "support": 43.0
+    },
+    "1": {
+      "precision": 0.3333333333333333,
+      "recall": 0.5882352941176471,
+      "f1-score": 0.425531914893617,
+      "support": 17.0
+    },
+    "accuracy": 0.55,
+    "macro avg": {
+      "precision": 0.55,
+      "recall": 0.5615595075239398,
+      "f1-score": 0.5278344505974935,
+      "support": 60.0
+    },
+    "weighted avg": {
+      "precision": 0.6438888888888888,
+      "recall": 0.55,
+      "f1-score": 0.5721655494025064,
+      "support": 60.0
+    }
+  },
+  "roc_auc": 0.5533515731874146,
+  "top_features": [
+    [
+      "duration_days",
+      0.36647364597289256
+    ],
+    [
+      "Budget",
+      0.2392568238590639
+    ],
+    [
+      "Assigned To_Eve",
+      0.1530251209710867
+    ],
+    [
+      "Project Type_Other",
+      0.09853482914711528
+    ],
+    [
+      "Task Status_In Progress",
+      0.06639179057861044
+    ],
+    [
+      "Progress",
+      0.05705137784061385
+    ],
+    [
+      "Actual Cost",
+      0.019266411630617195
+    ],
+    [
+      "Task Status_Pending",
+      1.0824531202090822e-16
+    ]
+  ]
+}
