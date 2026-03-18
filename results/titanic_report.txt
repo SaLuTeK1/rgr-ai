@@ -1,0 +1,77 @@
+Лабораторна №4
+Частина 2. Дерево рішень для Titanic
+
+Використані ознаки:
+Pclass, Sex, Age, SibSp, Parch, Fare, Embarked
+
+Кількість об'єктів у train після split: 712
+Кількість об'єктів у test після split: 179
+
+Accuracy: 0.7765
+
+Confusion Matrix:
+[[101   9]
+ [ 31  38]]
+
+Classification Report:
+              precision    recall  f1-score   support
+
+           0       0.77      0.92      0.83       110
+           1       0.81      0.55      0.66        69
+
+    accuracy                           0.78       179
+   macro avg       0.79      0.73      0.74       179
+weighted avg       0.78      0.78      0.77       179
+
+Важливість ознак:
+ Feature  Importance
+     Sex    0.593517
+  Pclass    0.206451
+     Age    0.105275
+    Fare    0.055615
+Embarked    0.038309
+   Parch    0.000833
+   SibSp    0.000000
+
+Текстове представлення дерева:
+|--- Sex <= 0.50
+|   |--- Age <= 3.50
+|   |   |--- Pclass <= 2.50
+|   |   |   |--- class: 1
+|   |   |--- Pclass >  2.50
+|   |   |   |--- class: 1
+|   |--- Age >  3.50
+|   |   |--- Pclass <= 1.50
+|   |   |   |--- Fare <= 26.14
+|   |   |   |   |--- class: 0
+|   |   |   |--- Fare >  26.14
+|   |   |   |   |--- class: 0
+|   |   |--- Pclass >  1.50
+|   |   |   |--- Fare <= 51.70
+|   |   |   |   |--- class: 0
+|   |   |   |--- Fare >  51.70
+|   |   |   |   |--- class: 0
+|--- Sex >  0.50
+|   |--- Pclass <= 2.50
+|   |   |--- Fare <= 28.86
+|   |   |   |--- Age <= 37.00
+|   |   |   |   |--- class: 1
+|   |   |   |--- Age >  37.00
+|   |   |   |   |--- class: 1
+|   |   |--- Fare >  28.86
+|   |   |   |--- Parch <= 1.50
+|   |   |   |   |--- class: 1
+|   |   |   |--- Parch >  1.50
+|   |   |   |   |--- class: 1
+|   |--- Pclass >  2.50
+|   |   |--- Embarked <= 1.50
+|   |   |   |--- Age <= 28.50
+|   |   |   |   |--- class: 1
+|   |   |   |--- Age >  28.50
+|   |   |   |   |--- class: 0
+|   |   |--- Embarked >  1.50
+|   |   |   |--- Fare <= 17.25
+|   |   |   |   |--- class: 0
+|   |   |   |--- Fare >  17.25
+|   |   |   |   |--- class: 0
+

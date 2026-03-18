@@ -1,426 +1,410 @@
-from __future__ import annotations
-
-import glob
-import json
 import os
-import subprocess
-from dataclasses import dataclass
+import json
+import shutil
 from pathlib import Path
-from typing import Optional, List, Tuple
+from itertools import product
 
-import numpy as np
 import pandas as pd
-from sklearn.compose import ColumnTransformer
-from sklearn.impute import SimpleImputer
-from sklearn.metrics import (
-    accuracy_score,
-    classification_report,
-    confusion_matrix,
-    roc_auc_score,
-)
+import matplotlib.pyplot as plt
+
 from sklearn.model_selection import train_test_split
-from sklearn.pipeline import Pipeline
-from sklearn.preprocessing import OneHotEncoder
-from sklearn.tree import DecisionTreeClassifier
+from sklearn.tree import DecisionTreeClassifier, plot_tree, export_text
+from sklearn.metrics import accuracy_score, confusion_matrix, classification_report, ConfusionMatrixDisplay
 
 
-# ============================
-# Kaggle download helpers
-# ============================
-def setup_kaggle_creds(kaggle_json_path: str = "secrets/kaggle.json") -> None:
-    """Copies kaggle.json to ~/.kaggle/kaggle.json with correct permissions."""
-    src = Path(kaggle_json_path)
-    if not src.exists():
+# =========================
+# НАЛАШТУВАННЯ ШЛЯХІВ
+# =========================
+PROJECT_ROOT = Path(__file__).resolve().parent
+SECRETS_DIR = PROJECT_ROOT / "secrets"
+DATA_DIR = PROJECT_ROOT / "data"
+RESULTS_DIR = PROJECT_ROOT / "results"
+KAGGLE_RUNTIME_DIR = PROJECT_ROOT / ".kaggle_runtime"
+
+DATA_DIR.mkdir(exist_ok=True)
+RESULTS_DIR.mkdir(exist_ok=True)
+KAGGLE_RUNTIME_DIR.mkdir(exist_ok=True)
+
+
+# =========================
+# ЧАСТИНА 1. KAGGLE SETUP
+# =========================
+def setup_kaggle_credentials():
+    """
+    Беремо secrets/kb.json, копіюємо у тимчасову папку
+    як kaggle.json і вказуємо Kaggle API, де його шукати.
+    """
+    source = SECRETS_DIR / "kaggle.json"
+    target = KAGGLE_RUNTIME_DIR / "kaggle.json"
+
+    if not source.exists():
         raise FileNotFoundError(
-            f"Не знайдено {kaggle_json_path}. Покладіть kaggle.json у папку secrets/."
+            f"Не знайдено файл з кредами: {source}\n"
+            f"Створіть папку secrets і покладіть туди kb.json"
         )
 
-    kaggle_dir = Path.home() / ".kaggle"
-    kaggle_dir.mkdir(parents=True, exist_ok=True)
+    shutil.copy(source, target)
 
-    dst = kaggle_dir / "kaggle.json"
-    dst.write_bytes(src.read_bytes())
+    # Для сумісності з kaggle API
+    os.environ["KAGGLE_CONFIG_DIR"] = str(KAGGLE_RUNTIME_DIR)
 
+    # На деяких системах kaggle хоче обмежені права
     try:
-        os.chmod(dst, 0o600)
-    except Exception:
+        os.chmod(target, 0o600)
+    except PermissionError:
         pass
 
 
-def download_kaggle_dataset(dataset_slug: str, out_dir: str = "data") -> None:
+def download_titanic_dataset():
     """
-    Downloads and unzips kaggle dataset to out_dir using Kaggle API.
-    dataset_slug example: "ahmadilmanashraf/project-management-dataset-example"
+    Завантаження competition dataset:
+    Titanic - Machine Learning from Disaster
     """
-    Path(out_dir).mkdir(parents=True, exist_ok=True)
+    print("\n[1/6] Налаштування Kaggle credentials...")
+    setup_kaggle_credentials()
 
-    cmd = ["kaggle", "datasets", "download", "-d", dataset_slug, "-p", out_dir, "--unzip"]
-    print("Running:", " ".join(cmd))
-    subprocess.run(cmd, check=True)
+    print("[2/6] Імпорт Kaggle API...")
+    from kaggle.api.kaggle_api_extended import KaggleApi
+
+    api = KaggleApi()
+    api.authenticate()
+
+    print("[3/6] Завантаження Titanic dataset у папку data/ ...")
+    api.competition_download_files(
+        competition="titanic",
+        path=str(DATA_DIR)
+    )
+
+    zip_path = DATA_DIR / "titanic.zip"
+    if zip_path.exists():
+        print("[4/6] Розпакування архіву...")
+        shutil.unpack_archive(str(zip_path), str(DATA_DIR))
+        zip_path.unlink()
+    else:
+        print("Архів titanic.zip не знайдено, можливо файли вже розпаковані.")
+
+    required_files = ["train.csv", "test.csv", "gender_submission.csv"]
+    for file_name in required_files:
+        file_path = DATA_DIR / file_name
+        if not file_path.exists():
+            raise FileNotFoundError(f"Після завантаження не знайдено {file_path}")
+
+    print("Titanic dataset успішно завантажено.")
 
 
-def ensure_csv(
-    csv_path: str = "data/data.csv",
-    dataset_slug: str = "ahmadilmanashraf/project-management-dataset-example",
-    kaggle_json_path: str = "secrets/kaggle.json",
-    prefer_csv_name: Optional[str] = None,
-) -> str:
+# =========================
+# ЧАСТИНА 2. ОПЕРАЦІЯ ПІРСА
+# =========================
+def pierce_operation(x: int, y: int) -> int:
     """
-    Ensures csv exists. If missing, downloads dataset from Kaggle.
-    Returns resolved csv path.
+    Операція Пірса (NOR, АБО-НЕ):
+    x ↓ y = NOT(x OR y)
     """
-    csv_file = Path(csv_path)
-    if csv_file.exists():
-        return str(csv_file)
-
-    print(f"CSV не знайдено: {csv_path} → качаю датасет з Kaggle...")
-    setup_kaggle_creds(kaggle_json_path)
-    download_kaggle_dataset(dataset_slug, out_dir=str(csv_file.parent))
-
-    csv_files = glob.glob(str(csv_file.parent / "*.csv"))
-    if not csv_files:
-        raise FileNotFoundError(f"Після завантаження не знайдено жодного CSV у {csv_file.parent}.")
-
-    if prefer_csv_name:
-        candidate = csv_file.parent / prefer_csv_name
-        if candidate.exists():
-            print("Знайшов потрібний CSV:", candidate)
-            return str(candidate)
-
-    chosen = Path(csv_files[0])
-    target = csv_file.parent / "data.csv"
-    if not target.exists():
-        target.write_bytes(chosen.read_bytes())
-        print(f"CSV збережено як: {target} (взято з {chosen.name})")
-
-    return str(target)
+    return int(not (x or y))
 
 
-# ============================
-# Config
-# ============================
-@dataclass
-class Config:
-    csv_path: str = "data/data.csv"
-
-    # If your dataset uses non-standard names, put exact column names here:
-    due_col: Optional[str] = None
-    planned_end_col: Optional[str] = None
-    actual_end_col: Optional[str] = None
-    end_col: Optional[str] = None
-
-    # --- Fallback: status-based delay target
-    status_col: Optional[str] = "Project Status"
-    delayed_status_values: Tuple[str, ...] = ("Behind",)
-
-    # columns that must NOT be used as features (target leakage)
-    leakage_cols: Tuple[str, ...] = ("Project Status",)
-
-    # Demo
-    high_risk_threshold: float = 0.6
-
-    # Split / model params
-    test_size: float = 0.2
-    random_state: int = 42
-    max_depth: int = 5
-    min_samples_leaf: int = 5
+def build_pierce_truth_table() -> pd.DataFrame:
+    rows = []
+    for x, y in product([0, 1], repeat=2):
+        result = pierce_operation(x, y)
+        rows.append({
+            "x": x,
+            "y": y,
+            "x_OR_y": int(x or y),
+            "NOR_result": result
+        })
+    return pd.DataFrame(rows)
 
 
-# ============================
-# Utility functions
-# ============================
-def pick_col(cols: List[str], keywords: List[str]) -> Optional[str]:
-    cols_lower = [(c, c.lower()) for c in cols]
-    for kw in keywords:
-        kw = kw.lower()
-        for c, cl in cols_lower:
-            if kw in cl:
-                return c
-    return None
-
-
-def detect_date_columns(df: pd.DataFrame) -> List[str]:
-    return [
-        c for c in df.columns
-        if any(k in c.lower() for k in ["date", "start", "end", "due", "deadline", "resolved", "created"])
+def build_pierce_tree_text() -> str:
+    """
+    Текстове дерево перебору.
+    """
+    lines = [
+        "ДЕРЕВО ПЕРЕБОРУ ДЛЯ ОПЕРАЦІЇ ПІРСА (АБО-НЕ)",
+        "",
+        "root",
+        "├── x = 0",
+        f"│   ├── y = 0 -> f(0,0) = {pierce_operation(0, 0)}",
+        f"│   └── y = 1 -> f(0,1) = {pierce_operation(0, 1)}",
+        "└── x = 1",
+        f"    ├── y = 0 -> f(1,0) = {pierce_operation(1, 0)}",
+        f"    └── y = 1 -> f(1,1) = {pierce_operation(1, 1)}",
     ]
+    return "\n".join(lines)
 
 
-def parse_dates_inplace(df: pd.DataFrame, date_cols: List[str]) -> None:
-    for c in date_cols:
-        df[c] = pd.to_datetime(df[c], errors="coerce", dayfirst=True)
+def save_pierce_results():
+    print("\n[5/6] Побудова результатів для операції Пірса...")
+
+    truth_table = build_pierce_truth_table()
+    truth_table_path = RESULTS_DIR / "pierce_truth_table.csv"
+    truth_table.to_csv(truth_table_path, index=False, encoding="utf-8-sig")
+
+    tree_text = build_pierce_tree_text()
+    tree_text_path = RESULTS_DIR / "pierce_tree.txt"
+    with open(tree_text_path, "w", encoding="utf-8") as f:
+        f.write(tree_text)
+
+    # Короткий звіт
+    report_path = RESULTS_DIR / "pierce_report.txt"
+    with open(report_path, "w", encoding="utf-8") as f:
+        f.write("Лабораторна №4\n")
+        f.write("Частина 1. Операція Пірса (АБО-НЕ)\n\n")
+        f.write("Формула:\n")
+        f.write("f(x, y) = NOT(x OR y)\n\n")
+        f.write("Таблиця істинності:\n")
+        f.write(truth_table.to_string(index=False))
+        f.write("\n\n")
+        f.write(tree_text)
+        f.write("\n\n")
+        f.write("Висновок:\n")
+        f.write("Операція Пірса набуває значення 1 лише для набору x=0, y=0.\n")
+
+    print(f"Збережено: {truth_table_path}")
+    print(f"Збережено: {tree_text_path}")
+    print(f"Збережено: {report_path}")
 
 
-def build_target_delayed(df: pd.DataFrame, cfg: Config) -> Tuple[pd.DataFrame, str]:
+# =========================
+# ЧАСТИНА 3. TITANIC ML
+# =========================
+def load_titanic_data():
+    train_path = DATA_DIR / "train.csv"
+    test_path = DATA_DIR / "test.csv"
+
+    if not train_path.exists() or not test_path.exists():
+        raise FileNotFoundError(
+            "Не знайдено train.csv або test.csv у папці data.\n"
+            "Спочатку треба завантажити датасет."
+        )
+
+    train_df = pd.read_csv(train_path)
+    test_df = pd.read_csv(test_path)
+
+    return train_df, test_df
+
+
+def preprocess_titanic(df: pd.DataFrame, is_train: bool = True):
     """
-    Build delayed target:
-      - if due + end exists => end > due
-      - elif planned_end + actual_end exists => actual_end > planned_end
-      - else fallback: Project Status in ("Behind",)
+    Мінімальна і зрозуміла обробка для лаби:
+    - беремо найкорисніші ознаки;
+    - Age -> median
+    - Fare -> median
+    - Embarked -> mode
+    - Sex male/female -> 0/1
+    - Embarked C/Q/S -> 0/1/2
     """
-    cols = list(df.columns)
+    selected_features = ["Pclass", "Sex", "Age", "SibSp", "Parch", "Fare", "Embarked"]
 
-    due_col = cfg.due_col or pick_col(cols, ["due", "deadline"])
-    planned_end = cfg.planned_end_col or pick_col(cols, ["planned end", "plan end", "target end"])
-    actual_end = cfg.actual_end_col or pick_col(cols, ["actual end", "real end"])
-    end_col = cfg.end_col or pick_col(cols, ["end"])
+    work_df = df.copy()
 
-    # Parse date-like columns
-    date_cols = detect_date_columns(df)
-    parse_dates_inplace(df, date_cols)
+    # Заповнення пропусків
+    if "Age" in work_df.columns:
+        work_df["Age"] = work_df["Age"].fillna(work_df["Age"].median())
 
-    # Rule 1: end > due
-    if (
-        due_col and end_col
-        and due_col in df.columns and end_col in df.columns
-        and pd.api.types.is_datetime64_any_dtype(df[due_col])
-        and pd.api.types.is_datetime64_any_dtype(df[end_col])
-    ):
-        out = df.copy()
-        out["delayed"] = (out[end_col] > out[due_col]).astype("Int64")
-        return out, f"Target delayed: ({end_col} > {due_col})"
+    if "Fare" in work_df.columns:
+        work_df["Fare"] = work_df["Fare"].fillna(work_df["Fare"].median())
 
-    # Rule 2: actual_end > planned_end
-    if (
-        planned_end and actual_end
-        and planned_end in df.columns and actual_end in df.columns
-        and pd.api.types.is_datetime64_any_dtype(df[planned_end])
-        and pd.api.types.is_datetime64_any_dtype(df[actual_end])
-    ):
-        out = df.copy()
-        out["delayed"] = (out[actual_end] > out[planned_end]).astype("Int64")
-        return out, f"Target delayed: ({actual_end} > {planned_end})"
+    if "Embarked" in work_df.columns:
+        mode_embarked = work_df["Embarked"].mode()
+        fill_value = mode_embarked.iloc[0] if not mode_embarked.empty else "S"
+        work_df["Embarked"] = work_df["Embarked"].fillna(fill_value)
 
-    # Fallback: status-based
-    if cfg.status_col and cfg.status_col in df.columns:
-        out = df.copy()
-        out["delayed"] = out[cfg.status_col].isin(cfg.delayed_status_values).astype("Int64")
-        return out, f"Target delayed: ({cfg.status_col} in {list(cfg.delayed_status_values)})"
+    # Кодування категоріальних ознак
+    work_df["Sex"] = work_df["Sex"].map({"male": 0, "female": 1})
+    work_df["Embarked"] = work_df["Embarked"].map({"C": 0, "Q": 1, "S": 2})
 
-    raise ValueError(
-        "Не вдалося автоматично побудувати target 'delayed'.\n"
-        "Потрібні колонки типу Due/Deadline + End (факт) або Planned End + Actual End.\n"
-        "Або вкажіть status_col для fallback-варіанту.\n"
-        f"Доступні колонки: {cols}"
-    )
+    X = work_df[selected_features]
+
+    if is_train:
+        y = work_df["Survived"]
+        return X, y
+    return X
 
 
-def train_model(df: pd.DataFrame, cfg: Config) -> Tuple[Pipeline, dict, List[str]]:
+def train_decision_tree(X_train, y_train):
     """
-    Train Decision Tree classifier with preprocessing.
-    Returns pipeline, report dict, and feature_cols used by model.
+    Обмежуємо глибину, щоб дерево було:
+    - зрозумілим,
+    - не надто великим,
+    - зручним для лаби.
     """
-    df2 = df.dropna(subset=["delayed"]).copy()
-    df2["delayed"] = df2["delayed"].astype(int)
-
-    X = df2.drop(columns=["delayed"])
-    y = df2["delayed"]
-
-    # Remove leakage columns
-    leakage = [c for c in cfg.leakage_cols if c in X.columns]
-    if leakage:
-        X = X.drop(columns=leakage)
-
-    # Feature engineering: duration_days from Start/End if present
-    for c in ["Start Date", "End Date"]:
-        if c in X.columns:
-            X[c] = pd.to_datetime(X[c], errors="coerce", dayfirst=True)
-
-    if "Start Date" in X.columns and "End Date" in X.columns:
-        X["duration_days"] = (X["End Date"] - X["Start Date"]).dt.days
-        X = X.drop(columns=["Start Date", "End Date"])
-
-    # Save the exact feature columns for demo (to avoid mismatch)
-    feature_cols = X.columns.tolist()
-
-    # Separate by dtype
-    num_cols = X.select_dtypes(include=["int64", "float64", "int32", "float32"]).columns.tolist()
-    cat_cols = [c for c in X.columns if c not in num_cols]
-
-    numeric_pipe = Pipeline(steps=[
-        ("imputer", SimpleImputer(strategy="median")),
-    ])
-
-    categorical_pipe = Pipeline(steps=[
-        ("imputer", SimpleImputer(strategy="most_frequent")),
-        ("onehot", OneHotEncoder(handle_unknown="ignore")),
-    ])
-
-    preprocess = ColumnTransformer(
-        transformers=[
-            ("num", numeric_pipe, num_cols),
-            ("cat", categorical_pipe, cat_cols),
-        ],
-        remainder="drop",
-    )
-
     model = DecisionTreeClassifier(
-        max_depth=cfg.max_depth,
-        min_samples_leaf=cfg.min_samples_leaf,
-        random_state=cfg.random_state,
-        class_weight="balanced",
+        criterion="gini",
+        max_depth=4,
+        min_samples_split=10,
+        min_samples_leaf=5,
+        random_state=42
     )
+    model.fit(X_train, y_train)
+    return model
 
-    clf = Pipeline(steps=[
-        ("prep", preprocess),
-        ("model", model),
-    ])
 
-    stratify = y if y.nunique() > 1 else None
+def save_confusion_matrix(y_test, y_pred):
+    cm = confusion_matrix(y_test, y_pred)
+    disp = ConfusionMatrixDisplay(confusion_matrix=cm, display_labels=["Did not survive", "Survived"])
+
+    fig, ax = plt.subplots(figsize=(6, 5))
+    disp.plot(ax=ax, cmap="Blues", colorbar=False)
+    plt.title("Titanic Confusion Matrix")
+    plt.tight_layout()
+
+    output_path = RESULTS_DIR / "titanic_confusion_matrix.png"
+    plt.savefig(output_path, dpi=200)
+    plt.close()
+
+    return output_path, cm
+
+
+def save_tree_visualization(model, feature_names):
+    fig, ax = plt.subplots(figsize=(20, 10))
+    plot_tree(
+        model,
+        feature_names=feature_names,
+        class_names=["No", "Yes"],
+        filled=True,
+        rounded=True,
+        fontsize=9,
+        ax=ax
+    )
+    plt.title("Decision Tree - Titanic Survival")
+    plt.tight_layout()
+
+    output_path = RESULTS_DIR / "titanic_decision_tree.png"
+    plt.savefig(output_path, dpi=200)
+    plt.close()
+
+    return output_path
+
+
+def save_feature_importance(model, feature_names):
+    importance_df = pd.DataFrame({
+        "Feature": feature_names,
+        "Importance": model.feature_importances_
+    }).sort_values(by="Importance", ascending=False)
+
+    csv_path = RESULTS_DIR / "titanic_feature_importance.csv"
+    importance_df.to_csv(csv_path, index=False, encoding="utf-8-sig")
+
+    # Барчарт
+    fig, ax = plt.subplots(figsize=(8, 5))
+    ax.bar(importance_df["Feature"], importance_df["Importance"])
+    ax.set_title("Feature Importance")
+    ax.set_xlabel("Feature")
+    ax.set_ylabel("Importance")
+    plt.tight_layout()
+
+    chart_path = RESULTS_DIR / "titanic_feature_importance.png"
+    plt.savefig(chart_path, dpi=200)
+    plt.close()
+
+    return csv_path, chart_path, importance_df
+
+
+def save_model_report(
+    model,
+    X_train, X_test, y_train, y_test, y_pred,
+    accuracy, cm, feature_importance_df
+):
+    report_txt = RESULTS_DIR / "titanic_report.txt"
+
+    tree_rules = export_text(model, feature_names=list(X_train.columns))
+    class_report = classification_report(y_test, y_pred)
+
+    with open(report_txt, "w", encoding="utf-8") as f:
+        f.write("Лабораторна №4\n")
+        f.write("Частина 2. Дерево рішень для Titanic\n\n")
+
+        f.write("Використані ознаки:\n")
+        f.write(", ".join(X_train.columns) + "\n\n")
+
+        f.write(f"Кількість об'єктів у train після split: {len(X_train)}\n")
+        f.write(f"Кількість об'єктів у test після split: {len(X_test)}\n\n")
+
+        f.write(f"Accuracy: {accuracy:.4f}\n\n")
+
+        f.write("Confusion Matrix:\n")
+        f.write(str(cm))
+        f.write("\n\n")
+
+        f.write("Classification Report:\n")
+        f.write(class_report)
+        f.write("\n")
+
+        f.write("Важливість ознак:\n")
+        f.write(feature_importance_df.to_string(index=False))
+        f.write("\n\n")
+
+        f.write("Текстове представлення дерева:\n")
+        f.write(tree_rules)
+        f.write("\n")
+
+    return report_txt
+
+
+def create_submission(model, test_df):
+    X_kaggle_test = preprocess_titanic(test_df, is_train=False)
+    predictions = model.predict(X_kaggle_test)
+
+    submission = pd.DataFrame({
+        "PassengerId": test_df["PassengerId"],
+        "Survived": predictions
+    })
+
+    submission_path = RESULTS_DIR / "submission.csv"
+    submission.to_csv(submission_path, index=False, encoding="utf-8-sig")
+    return submission_path
+
+
+def run_titanic_pipeline():
+    print("\n[6/6] Навчання дерева рішень для Titanic...")
+
+    train_df, test_df = load_titanic_data()
+    X, y = preprocess_titanic(train_df, is_train=True)
+
     X_train, X_test, y_train, y_test = train_test_split(
         X, y,
-        test_size=cfg.test_size,
-        random_state=cfg.random_state,
-        stratify=stratify,
+        test_size=0.2,
+        random_state=42,
+        stratify=y
     )
 
-    clf.fit(X_train, y_train)
+    model = train_decision_tree(X_train, y_train)
 
-    pred = clf.predict(X_test)
-    proba = None
-    if hasattr(clf.named_steps["model"], "predict_proba") and y_test.nunique() > 1:
-        proba = clf.predict_proba(X_test)[:, 1]
+    y_pred = model.predict(X_test)
+    accuracy = accuracy_score(y_test, y_pred)
 
-    report = {
-        "rows_total": int(df2.shape[0]),
-        "features_total": int(X.shape[1]),
-        "target_positive_rate": float(y.mean()),
-        "accuracy": float(accuracy_score(y_test, pred)),
-        "confusion_matrix": confusion_matrix(y_test, pred).tolist(),
-        "classification_report": classification_report(y_test, pred, output_dict=True),
-    }
+    print(f"Accuracy: {accuracy:.4f}")
 
-    if proba is not None:
-        report["roc_auc"] = float(roc_auc_score(y_test, proba))
+    cm_path, cm = save_confusion_matrix(y_test, y_pred)
+    tree_path = save_tree_visualization(model, list(X.columns))
+    fi_csv_path, fi_chart_path, fi_df = save_feature_importance(model, list(X.columns))
+    report_path = save_model_report(model, X_train, X_test, y_train, y_test, y_pred, accuracy, cm, fi_df)
+    submission_path = create_submission(model, test_df)
 
-    # Feature importances (best-effort)
-    try:
-        ohe = clf.named_steps["prep"].named_transformers_["cat"].named_steps["onehot"]
-        cat_feature_names = ohe.get_feature_names_out(cat_cols).tolist()
-        feature_names = num_cols + cat_feature_names
-        importances = clf.named_steps["model"].feature_importances_
-
-        top_idx = np.argsort(importances)[::-1][:15]
-        top_features = [(feature_names[i], float(importances[i])) for i in top_idx if importances[i] > 0]
-        report["top_features"] = top_features
-    except Exception:
-        report["top_features"] = []
-
-    return clf, report, feature_cols
+    print(f"Збережено: {cm_path}")
+    print(f"Збережено: {tree_path}")
+    print(f"Збережено: {fi_csv_path}")
+    print(f"Збережено: {fi_chart_path}")
+    print(f"Збережено: {report_path}")
+    print(f"Збережено: {submission_path}")
 
 
-def print_report(report: dict, target_explanation: str) -> None:
-    print("\n=== LAB 2: Оцінка ризику затримки дедлайнів (класифікація) ===")
-    print("Target:", target_explanation)
-    print(f"Rows used: {report['rows_total']}")
-    print(f"Features used: {report['features_total']}")
-    print(f"Positive rate (delayed=1): {report['target_positive_rate']:.3f}")
-    print(f"Accuracy: {report['accuracy']:.3f}")
-
-    if "roc_auc" in report:
-        print(f"ROC-AUC: {report['roc_auc']:.3f}")
-
-    print("\nConfusion matrix [ [TN, FP], [FN, TP] ]:")
-    print(np.array(report["confusion_matrix"]))
-
-    print("\nTop factors (feature importances):")
-    if report.get("top_features"):
-        for name, val in report["top_features"]:
-            print(f" - {name}: {val:.4f}")
-    else:
-        print(" (не вдалося витягнути назви ознак після one-hot, але модель навчилась)")
-
-    print("\nClassification report (short):")
-    cr = report["classification_report"]
-    if "1" in cr:
-        print(
-            f" delayed=1 -> precision={cr['1']['precision']:.3f}, "
-            f"recall={cr['1']['recall']:.3f}, f1={cr['1']['f1-score']:.3f}"
-        )
-    print("============================================\n")
-
-
-def interactive_demo(clf: Pipeline, df: pd.DataFrame, cfg: Config, feature_cols: List[str]) -> None:
-    print("=== Демо-інтерфейс: введіть характеристики задачі/проєкту ===")
-    print("Автополя: Project Type, Priority, Hours Spent, Budget, Actual Cost, Progress (+ duration_days якщо є)")
-    print("Порожній ввід (Enter) = взяти перше з прикладів або пропустити (для чисел).\n")
-
-    # Autopick fields that usually matter
-    base_fields = ["Project Type", "Priority", "Hours Spent", "Budget", "Actual Cost", "Progress"]
-    if "duration_days" in feature_cols:
-        base_fields.append("duration_days")
-
-    # Keep only those that exist in the model feature space
-    chosen_cols = [c for c in base_fields if c in feature_cols]
-
-    # If some fields were renamed/missing, fall back to first 6 features
-    if len(chosen_cols) < 4:
-        chosen_cols = feature_cols[:6]
-        print("⚠️ Не знайшов стандартні автополя у feature space. Використовую перші поля моделі:\n", chosen_cols)
-
-    sample = {}
-
-    for c in chosen_cols:
-        # Categorical
-        if c in df.columns and df[c].dtype == "object":
-            top_vals = df[c].dropna().astype(str).value_counts().head(8).index.tolist()
-            print(f"{c} (категоріальне). Приклади: {top_vals}")
-            val = input(f"Введіть значення для '{c}': ").strip()
-            sample[c] = val if val else (top_vals[0] if top_vals else "")
-            print()
-            continue
-
-        # Numeric / engineered
-        print(f"{c} (числове).")
-        val = input(f"Введіть число для '{c}' (Enter = пропустити): ").strip()
-        if val == "":
-            sample[c] = np.nan
-        else:
-            try:
-                sample[c] = float(val)
-            except Exception:
-                sample[c] = np.nan
-        print()
-
-    # Build input row exactly with model features
-    x = pd.DataFrame([{**{col: np.nan for col in feature_cols}, **sample}])
-
-    proba = clf.predict_proba(x)[0, 1]
-    label = "ВИСОКИЙ ризик затримки" if proba >= cfg.high_risk_threshold else "низький/середній ризик"
-
-    print("\n--- Прогноз ---")
-    print(f"Ймовірність затримки: {proba:.3f}")
-    print(f"Поріг високого ризику: {cfg.high_risk_threshold:.2f}")
-    print(f"Клас: {label}")
-    print("----------------\n")
-
-
+# =========================
+# MAIN
+# =========================
 def main():
-    cfg = Config()
+    print("=== Лабораторна №4 ===")
+    print("Варіант 1")
+    print("1) Операція Пірса (АБО-НЕ)")
+    print("2) Titanic - дерево рішень\n")
 
-    # Auto-download dataset if needed
-    cfg.csv_path = ensure_csv(
-        csv_path=cfg.csv_path,
-        dataset_slug="ahmadilmanashraf/project-management-dataset-example",
-        kaggle_json_path="secrets/kaggle.json",
-        prefer_csv_name=None,
-    )
+    download_titanic_dataset()
+    save_pierce_results()
+    run_titanic_pipeline()
 
-    df = pd.read_csv(cfg.csv_path)
-    print(f"Loaded: {df.shape[0]} rows, {df.shape[1]} columns")
-
-    df, target_explanation = build_target_delayed(df, cfg)
-
-    clf, report, feature_cols = train_model(df, cfg)
-    print_report(report, target_explanation)
-
-    Path("out").mkdir(exist_ok=True)
-    Path("out/report.json").write_text(json.dumps(report, ensure_ascii=False, indent=2), encoding="utf-8")
-    print("Saved: out/report.json")
-
-    go_demo = input("Запустити демо-інтерфейс? (так/ні): ").strip().lower()
-    if go_demo in ("так", "y", "yes", "т", "1"):
-        interactive_demo(clf, df, cfg, feature_cols)
+    print("\nГотово. Усі результати дивіться в папці results/")
 
 
 if __name__ == "__main__":
