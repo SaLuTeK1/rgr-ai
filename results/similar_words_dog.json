@@ -1,0 +1,58 @@
+{
+    "lab": "Lab-5",
+    "variant": 1,
+    "task": "Semantic similar words search",
+    "query_word": "dog",
+    "results": [
+        {
+            "word": "cat",
+            "model_similarity": 0.9218004941940308,
+            "manual_cosine_similarity": 0.9218005537986755
+        },
+        {
+            "word": "dogs",
+            "model_similarity": 0.8513158559799194,
+            "manual_cosine_similarity": 0.8513157367706299
+        },
+        {
+            "word": "horse",
+            "model_similarity": 0.7907583713531494,
+            "manual_cosine_similarity": 0.7907581925392151
+        },
+        {
+            "word": "puppy",
+            "model_similarity": 0.7754920721054077,
+            "manual_cosine_similarity": 0.7754921317100525
+        },
+        {
+            "word": "pet",
+            "model_similarity": 0.7724708318710327,
+            "manual_cosine_similarity": 0.7724707126617432
+        },
+        {
+            "word": "rabbit",
+            "model_similarity": 0.7720814347267151,
+            "manual_cosine_similarity": 0.772081196308136
+        },
+        {
+            "word": "pig",
+            "model_similarity": 0.7490062117576599,
+            "manual_cosine_similarity": 0.7490062117576599
+        },
+        {
+            "word": "snake",
+            "model_similarity": 0.7399188876152039,
+            "manual_cosine_similarity": 0.7399188876152039
+        },
+        {
+            "word": "baby",
+            "model_similarity": 0.7395570278167725,
+            "manual_cosine_similarity": 0.739557147026062
+        },
+        {
+            "word": "bite",
+            "model_similarity": 0.7387937307357788,
+            "manual_cosine_similarity": 0.738793671131134
+        }
+    ]
+}

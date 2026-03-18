@@ -1,0 +1,58 @@
+{
+    "lab": "Lab-5",
+    "variant": 1,
+    "task": "Semantic similar words search",
+    "query_word": "home",
+    "results": [
+        {
+            "word": "leaving",
+            "model_similarity": 0.8598471879959106,
+            "manual_cosine_similarity": 0.8598473072052002
+        },
+        {
+            "word": "went",
+            "model_similarity": 0.8544253706932068,
+            "manual_cosine_similarity": 0.8544254302978516
+        },
+        {
+            "word": "where",
+            "model_similarity": 0.8208474516868591,
+            "manual_cosine_similarity": 0.8208475708961487
+        },
+        {
+            "word": "now",
+            "model_similarity": 0.8191918134689331,
+            "manual_cosine_similarity": 0.8191918134689331
+        },
+        {
+            "word": "rest",
+            "model_similarity": 0.8126111626625061,
+            "manual_cosine_similarity": 0.8126111626625061
+        },
+        {
+            "word": "came",
+            "model_similarity": 0.8117708563804626,
+            "manual_cosine_similarity": 0.8117706775665283
+        },
+        {
+            "word": "just",
+            "model_similarity": 0.8096144795417786,
+            "manual_cosine_similarity": 0.8096143007278442
+        },
+        {
+            "word": "back",
+            "model_similarity": 0.8092807531356812,
+            "manual_cosine_similarity": 0.8092808723449707
+        },
+        {
+            "word": "next",
+            "model_similarity": 0.8087299466133118,
+            "manual_cosine_similarity": 0.8087301254272461
+        },
+        {
+            "word": "run",
+            "model_similarity": 0.8085864782333374,
+            "manual_cosine_similarity": 0.8085862994194031
+        }
+    ]
+}

@@ -1,0 +1,58 @@
+{
+    "lab": "Lab-5",
+    "variant": 1,
+    "task": "Semantic similar words search",
+    "query_word": "king",
+    "results": [
+        {
+            "word": "prince",
+            "model_similarity": 0.8236179351806641,
+            "manual_cosine_similarity": 0.8236179351806641
+        },
+        {
+            "word": "queen",
+            "model_similarity": 0.7839043140411377,
+            "manual_cosine_similarity": 0.7839041352272034
+        },
+        {
+            "word": "ii",
+            "model_similarity": 0.7746230363845825,
+            "manual_cosine_similarity": 0.774622917175293
+        },
+        {
+            "word": "emperor",
+            "model_similarity": 0.7736247777938843,
+            "manual_cosine_similarity": 0.773624837398529
+        },
+        {
+            "word": "son",
+            "model_similarity": 0.766719400882721,
+            "manual_cosine_similarity": 0.7667192816734314
+        },
+        {
+            "word": "uncle",
+            "model_similarity": 0.7627150416374207,
+            "manual_cosine_similarity": 0.7627149820327759
+        },
+        {
+            "word": "kingdom",
+            "model_similarity": 0.7542160749435425,
+            "manual_cosine_similarity": 0.7542161345481873
+        },
+        {
+            "word": "throne",
+            "model_similarity": 0.7539913654327393,
+            "manual_cosine_similarity": 0.753991425037384
+        },
+        {
+            "word": "brother",
+            "model_similarity": 0.7492411136627197,
+            "manual_cosine_similarity": 0.7492411732673645
+        },
+        {
+            "word": "ruler",
+            "model_similarity": 0.7434253692626953,
+            "manual_cosine_similarity": 0.7434253096580505
+        }
+    ]
+}

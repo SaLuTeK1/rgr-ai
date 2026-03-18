@@ -1,0 +1,58 @@
+{
+    "lab": "Lab-5",
+    "variant": 1,
+    "task": "Semantic similar words search",
+    "query_word": "music",
+    "results": [
+        {
+            "word": "musical",
+            "model_similarity": 0.8853500485420227,
+            "manual_cosine_similarity": 0.8853501081466675
+        },
+        {
+            "word": "pop",
+            "model_similarity": 0.868208110332489,
+            "manual_cosine_similarity": 0.868208110332489
+        },
+        {
+            "word": "dance",
+            "model_similarity": 0.853119969367981,
+            "manual_cosine_similarity": 0.8531200885772705
+        },
+        {
+            "word": "songs",
+            "model_similarity": 0.8525527119636536,
+            "manual_cosine_similarity": 0.8525526523590088
+        },
+        {
+            "word": "recording",
+            "model_similarity": 0.8391881585121155,
+            "manual_cosine_similarity": 0.8391881585121155
+        },
+        {
+            "word": "folk",
+            "model_similarity": 0.8315598964691162,
+            "manual_cosine_similarity": 0.8315598368644714
+        },
+        {
+            "word": "studio",
+            "model_similarity": 0.8304312229156494,
+            "manual_cosine_similarity": 0.8304314613342285
+        },
+        {
+            "word": "contemporary",
+            "model_similarity": 0.8265641927719116,
+            "manual_cosine_similarity": 0.8265644311904907
+        },
+        {
+            "word": "artists",
+            "model_similarity": 0.8244351148605347,
+            "manual_cosine_similarity": 0.8244351148605347
+        },
+        {
+            "word": "singing",
+            "model_similarity": 0.819075882434845,
+            "manual_cosine_similarity": 0.819075882434845
+        }
+    ]
+}

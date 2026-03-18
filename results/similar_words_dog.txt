@@ -1,0 +1,17 @@
+Лабораторна №5
+Варіант 1
+Знаходження семантично близьких слів
+
+Введене слово: dog
+
+Найближчі слова:
+1. cat | similarity (model) = 0.921800 | cosine_similarity = 0.921801
+2. dogs | similarity (model) = 0.851316 | cosine_similarity = 0.851316
+3. horse | similarity (model) = 0.790758 | cosine_similarity = 0.790758
+4. puppy | similarity (model) = 0.775492 | cosine_similarity = 0.775492
+5. pet | similarity (model) = 0.772471 | cosine_similarity = 0.772471
+6. rabbit | similarity (model) = 0.772081 | cosine_similarity = 0.772081
+7. pig | similarity (model) = 0.749006 | cosine_similarity = 0.749006
+8. snake | similarity (model) = 0.739919 | cosine_similarity = 0.739919
+9. baby | similarity (model) = 0.739557 | cosine_similarity = 0.739557
+10. bite | similarity (model) = 0.738794 | cosine_similarity = 0.738794

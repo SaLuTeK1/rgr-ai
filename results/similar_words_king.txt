@@ -1,0 +1,17 @@
+Лабораторна №5
+Варіант 1
+Знаходження семантично близьких слів
+
+Введене слово: king
+
+Найближчі слова:
+1. prince | similarity (model) = 0.823618 | cosine_similarity = 0.823618
+2. queen | similarity (model) = 0.783904 | cosine_similarity = 0.783904
+3. ii | similarity (model) = 0.774623 | cosine_similarity = 0.774623
+4. emperor | similarity (model) = 0.773625 | cosine_similarity = 0.773625
+5. son | similarity (model) = 0.766719 | cosine_similarity = 0.766719
+6. uncle | similarity (model) = 0.762715 | cosine_similarity = 0.762715
+7. kingdom | similarity (model) = 0.754216 | cosine_similarity = 0.754216
+8. throne | similarity (model) = 0.753991 | cosine_similarity = 0.753991
+9. brother | similarity (model) = 0.749241 | cosine_similarity = 0.749241
+10. ruler | similarity (model) = 0.743425 | cosine_similarity = 0.743425

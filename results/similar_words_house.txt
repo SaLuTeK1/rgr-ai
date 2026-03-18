@@ -1,0 +1,17 @@
+Лабораторна №5
+Варіант 1
+Знаходження семантично близьких слів
+
+Введене слово: house
+
+Найближчі слова:
+1. office | similarity (model) = 0.800572 | cosine_similarity = 0.800572
+2. capitol | similarity (model) = 0.759355 | cosine_similarity = 0.759355
+3. new | similarity (model) = 0.754218 | cosine_similarity = 0.754218
+4. building | similarity (model) = 0.739538 | cosine_similarity = 0.739538
+5. senate | similarity (model) = 0.729867 | cosine_similarity = 0.729867
+6. laid | similarity (model) = 0.726525 | cosine_similarity = 0.726525
+7. room | similarity (model) = 0.724386 | cosine_similarity = 0.724386
+8. door | similarity (model) = 0.723730 | cosine_similarity = 0.723730
+9. manhattan | similarity (model) = 0.721931 | cosine_similarity = 0.721931
+10. raised | similarity (model) = 0.712206 | cosine_similarity = 0.712206
