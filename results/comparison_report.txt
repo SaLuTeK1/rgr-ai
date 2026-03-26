@@ -1,0 +1,23 @@
+Порівняння режимів FrozenLake 4x4
+
+1. Без ковзання (is_slippery=False)
+Success rate: 0.0000
+Average episode length: 100.0000
+Threshold reached episode: None
+
+2. З ковзанням (is_slippery=True)
+Success rate: 0.4800
+Average episode length: 26.0900
+Threshold reached episode: None
+
+Політика без ковзання:
+S/←  ←  ←  ←
+←  H  ←  H
+←  ←  ←  H
+H  ←  ←  G
+
+Політика з ковзанням:
+S/↓  ↑  ←  ←
+←  H  ↓  H
+↑  ↓  ←  H
+H  →  ↓  G

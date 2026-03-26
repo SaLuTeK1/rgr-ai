@@ -1,0 +1,12 @@
+Environment: FrozenLake-v1 4x4
+is_slippery: True
+alpha: 0.1
+gamma: 0.9
+epsilon_train: 0.1
+epsilon_test: 0
+train_episodes: 5000
+test_episodes: 100
+success_rate: 0.48
+average_episode_length: 26.09
+threshold: 0.7
+threshold_reached_episode: Not reached
